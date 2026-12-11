@@ -1305,8 +1305,8 @@ h1 em { font-style: normal; }
             <h1>النماذج الفارغة<br><em>وقوالب الشيتات.</em></h1>
             <p class="library-description">حمّلي النموذج الفارغ للطباعة اليدوية، أو قالب شيت Excel للأعمدة اللي بيقراها البرنامج.</p>
             <div class="library-stats">
-              <span><strong>2</strong> نماذج فارغة</span>
-              <span><strong>2</strong> قوالب شيت</span>
+              <span><strong id="lib-count-pdf">3</strong> نماذج فارغة</span>
+              <span><strong id="lib-count-xlsx">3</strong> قوالب شيت</span>
               <span><span data-icon="check"></span> جاهزة للطباعة</span>
             </div>
           </div>
@@ -2976,6 +2976,12 @@ function renderLibrary() {
     { title: 'قالب شيت نموذج ٢', note: 'أعمدة الشيت اللي البرنامج بيقراها.', kind: 'xlsx', form: 'f2' },
     { title: 'قالب شيت نموذج ٦', note: 'أعمدة الشيت اللي البرنامج بيقراها.', kind: 'xlsx', form: 'f6' }
   ];
+  var pdfCount = items.filter(function (it) { return it.kind === 'pdf'; }).length;
+  var xlsxCount = items.length - pdfCount;
+  if ($('lib-count-pdf')) $('lib-count-pdf').textContent = pdfCount;
+  if ($('lib-count-xlsx')) $('lib-count-xlsx').textContent = xlsxCount;
+  var navLib = document.querySelector('#nav-library .nav-count');
+  if (navLib) navLib.textContent = items.length;
   grid.innerHTML = items.map(function (item, i) {
     return '<div class="library-card"><span class="library-form-icon">' + svgIcon(item.kind === 'pdf' ? 'file' : 'sheet', 18) + '</span>' +
       '<div class="library-form-copy"><strong>' + esc(item.title) + '</strong><p>' + esc(item.note) + '</p></div>' +
