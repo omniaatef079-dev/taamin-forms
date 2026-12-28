@@ -1113,8 +1113,15 @@ h1 em { font-style: normal; }
 .pg-line { position: absolute; line-height: 1; white-space: nowrap; text-align: right; overflow: hidden; }
 .pg-ov { position: absolute; display: flex; align-items: center; line-height: 1; white-space: nowrap; overflow: hidden; }
 #print-area { display: none; }
+.print-control-mask { display: none; position: absolute; left: 25pt; top: 955pt; width: 100pt; height: 53pt; background: #fff; z-index: 999; pointer-events: none; }
 @media print {
   html, body { background: #fff; }
+  .app-shell, .toast-stack, .file-input-accessible, button, input, select, textarea, [role="button"] { display: none !important; }
+  #print-area { display: block !important; }
+  #print-area .print-control-mask { display: block !important; }
+  .pg { break-after: page; page-break-after: always; }
+  .pg:last-child { break-after: auto; page-break-after: auto; }
+}
   .app-shell, .toast-stack, .file-input-accessible { display: none !important; }
   #print-area { display: block !important; }
   .pg { break-after: page; page-break-after: always; }
@@ -1904,7 +1911,7 @@ FORMS.f6.img = ['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABqUAAArxBAMAAAAU3
 FORMS.f6.overlays = F6_OVERLAYS;
 FORMS.f6.paperHint = 'نموذج ٦ بيتطبع على ورق Legal مقاس ٨.٥ × ١٤ بوصة، صفحتين لكل موظف: صفحة البيانات وصفحة الإقرار للتوقيع.';
 function formPageCount(form) { return form.img && form.img.length ? form.img.length : 1; }
-function formImg(form, pageIndex) { return form.img && form.img.length ? form.img[pageIndex] : form.img; }
+function formImg(form, pageIndex) { return form.img && form.img.length ? form.img[pageIndex] : form.img; } function hasAppControlsInBackground(formId, pageIndex) { return (formId === 'f1' && (pageIndex === 0 || pageIndex === 1)) || (formId === 'f6' && pageIndex === 1); } function printControlMaskHtml(formId, pageIndex) { return hasAppControlsInBackground(formId, pageIndex) ? '<div class="print-control-mask" aria-hidden="true"></div>' : ''; }
 
 function overlayValue(form, comp, rec, key) {
   var c = comp || {}, e = rec || {};
@@ -1939,7 +1946,7 @@ function overlayFormHtml(form, comp, rec) {
   for (var p = 0; p < count; p++) {
     out += '<div class="pg" style="width:' + form.page.w + 'pt;height:' + form.page.h + 'pt">';
     out += '<img class="pg-bg" src="' + formImg(form, p) + '" alt="" style="right:auto;left:' + L.dx.toFixed(2) + 'pt;top:' + L.dy.toFixed(2) + 'pt;width:' + L.w.toFixed(2) + 'pt;height:' + L.h.toFixed(2) + 'pt">';
-    form.overlays.forEach(function (o) {
+    out += printControlMaskHtml(form.id, p); form.overlays.forEach(function (o) {
       if ((o.page || 0) !== p) return;
       out += overlaySpanHtml(form, o, overlayValue(form, comp, rec, o.key));
     });
@@ -2520,7 +2527,7 @@ function drawPageCanvas(formId, company, records, pageIndex) {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, L.dx * scale, L.dy * scale, L.w * scale, L.h * scale);
     ctx.save();
-    ctx.scale(scale, scale);
+    ctx.scale(scale, scale); if (hasAppControlsInBackground(formId, pageNo)) { ctx.fillStyle = '#ffffff'; ctx.fillRect(25, 955, 100, 53); }
     var Lpt = { s: L.s, dx: L.dx, dy: L.dy };
     ctx.fillStyle = '#111111';
     if (formId === 'f2') drawF2Page(ctx, form, company, records, Lpt);
