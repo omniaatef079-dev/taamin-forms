@@ -1422,6 +1422,9 @@ var FIELD_SPECS = {
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function digitsOnly(v) { return String(v == null ? '' : v).replace(/[\u0660-\u0669]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); }).replace(/[^0-9]/g, ''); }
+/* الأرقام في العرض والطباعة بتظهر بالأرقام العربية، والإدخال والتصدير بيفضلوا لاتينيين */
+var AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+function arDigits(v) { return String(v == null ? '' : v).replace(/[0-9]/g, function (d) { return AR_DIGITS.charAt(d.charCodeAt(0) - 48); }); }
 
 function parseDate(raw) {
   if (raw == null) return null;
@@ -1471,13 +1474,13 @@ function cellsHtml(form, def, value) {
   var out = '';
   for (var i = 0; i < Math.min(d, boxes); i++) {
     var b = boxFrom + i, left = def.xs[b], w = def.xs[b + 1] - left;
-    out += '<span class="pg-cell" style="right:' + (form.page.w - left - w).toFixed(2) + 'pt;top:' + def.y0 + 'pt;width:' + w.toFixed(2) + 'pt;height:' + (def.y1 - def.y0).toFixed(2) + 'pt;font-size:' + def.size + 'pt">' + esc(digits.charAt(digitFrom + i)) + '</span>';
+    out += '<span class="pg-cell" style="right:' + (form.page.w - left - w).toFixed(2) + 'pt;top:' + def.y0 + 'pt;width:' + w.toFixed(2) + 'pt;height:' + (def.y1 - def.y0).toFixed(2) + 'pt;font-size:' + def.size + 'pt">' + esc(arDigits(digits.charAt(digitFrom + i))) + '</span>';
   }
   return out;
 }
 function lineHtml(form, def, value) {
   if (!value) return '';
-  return '<span class="pg-line" data-max="' + def.size + '" style="right:' + (form.page.w - def.x1).toFixed(2) + 'pt;bottom:' + (form.page.h - def.y - LINE_ADJ).toFixed(2) + 'pt;width:' + (def.x1 - def.x0).toFixed(2) + 'pt;font-size:' + def.size + 'pt">' + esc(value) + '</span>';
+  return '<span class="pg-line" data-max="' + def.size + '" style="right:' + (form.page.w - def.x1).toFixed(2) + 'pt;bottom:' + (form.page.h - def.y - LINE_ADJ).toFixed(2) + 'pt;width:' + (def.x1 - def.x0).toFixed(2) + 'pt;font-size:' + def.size + 'pt">' + esc(arDigits(value)) + '</span>';
 }
 function sheetHtml(formId, company, employee) {
   var form = FORMS[formId], f = form.fields, out = '', emp = employee || {}, comp = company || {};
@@ -1690,7 +1693,7 @@ function checkRecord(form, rec) {
   else if (id.length !== 14) problems.push({ key: 'nationalId', text: 'الرقم القومي لازم ١٤ رقم' });
   var ins = digitsOnly(rec.insuranceNo);
   if (!ins) problems.push({ key: 'insuranceNo', text: 'الرقم التأميني فاضي' });
-  else if (ins.length > form.maxInsurance) problems.push({ key: 'insuranceNo', text: 'الرقم التأميني أطول من خانات النموذج (' + form.maxInsurance + ')' });
+  else if (ins.length > form.maxInsurance) problems.push({ key: 'insuranceNo', text: 'الرقم التأميني أطول من خانات النموذج (' + arDigits(form.maxInsurance) + ')' });
   ['wage', 'totalWage'].forEach(function (key) {
     if (!keys[key]) return;
     var raw = String(rec[key] == null ? '' : rec[key]).trim(), val = digitsOnly(raw);
@@ -1917,14 +1920,15 @@ function overlaySpanHtml(form, o, value) {
     var n = o.box, d = digits.length, from = d >= n ? d - n : 0, cellFrom = (d >= n || o.fillLeft) ? 0 : n - d;
     var cellW = r.width / n, size = Math.min(o.h * 0.88, (o.w / n) * 0.82) * L.s;
     for (var i = 0; i < Math.min(d, n); i++) {
-      html += '<span class="pg-cell" style="left:' + (r.left + (cellFrom + i) * cellW).toFixed(2) + 'pt;top:' + r.top.toFixed(2) + 'pt;width:' + cellW.toFixed(2) + 'pt;height:' + r.height.toFixed(2) + 'pt;font-size:' + size.toFixed(2) + 'pt">' + esc(digits.charAt(from + i)) + '</span>';
+      html += '<span class="pg-cell" style="left:' + (r.left + (cellFrom + i) * cellW).toFixed(2) + 'pt;top:' + r.top.toFixed(2) + 'pt;width:' + cellW.toFixed(2) + 'pt;height:' + r.height.toFixed(2) + 'pt;font-size:' + size.toFixed(2) + 'pt">' + esc(arDigits(digits.charAt(from + i))) + '</span>';
     }
     return html;
   }
+  value = arDigits(value);
   if (!String(value || '').trim()) return '';
   var size2 = fitTextSize(value, r.width, overlayFontSize(o) * L.s);
   var boxH = Math.max(r.height, size2 * 1.55), boxTop = r.top - (boxH - r.height) / 2;
-  return '<span class="pg-ov" data-max="' + size2.toFixed(2) + '" style="left:' + r.left.toFixed(2) + 'pt;top:' + boxTop.toFixed(2) + 'pt;width:' + r.width.toFixed(2) + 'pt;height:' + boxH.toFixed(2) + 'pt;font-size:' + size2.toFixed(2) + 'pt;text-align:center;justify-content:center;direction:' + (o.dir || 'rtl') + '">' + esc(value) + '</span>';
+  return '<span class="pg-ov" data-max="' + size2.toFixed(2) + '" style="left:' + r.left.toFixed(2) + 'pt;top:' + boxTop.toFixed(2) + 'pt;width:' + r.width.toFixed(2) + 'pt;height:' + boxH.toFixed(2) + 'pt;font-size:' + size2.toFixed(2) + 'pt;text-align:center;justify-content:center;direction:' + (o.dir || 'rtl') + '">' + esc(arDigits(value)) + '</span>';
 }
 function overlayFormHtml(form, comp, rec) {
   var L = pageLayout(form), out = '', count = formPageCount(form);
@@ -2013,15 +2017,16 @@ function f2SheetHtml(form, company, records) {
       var n = o.box, d = digits.length, from = d >= n ? d - n : 0, cellFrom = (d >= n || o.fillLeft) ? 0 : n - d;
       var cellW = r.width / n, size = Math.min(o.h * 0.88, (o.w / n) * 0.82) * L.s;
       for (var i = 0; i < Math.min(d, n); i++) {
-        html += '<span class="pg-cell" style="left:' + (r.left + (cellFrom + i) * cellW).toFixed(2) + 'pt;top:' + r.top.toFixed(2) + 'pt;width:' + cellW.toFixed(2) + 'pt;height:' + r.height.toFixed(2) + 'pt;font-size:' + size.toFixed(2) + 'pt">' + esc(digits.charAt(from + i)) + '</span>';
+        html += '<span class="pg-cell" style="left:' + (r.left + (cellFrom + i) * cellW).toFixed(2) + 'pt;top:' + r.top.toFixed(2) + 'pt;width:' + cellW.toFixed(2) + 'pt;height:' + r.height.toFixed(2) + 'pt;font-size:' + size.toFixed(2) + 'pt">' + esc(arDigits(digits.charAt(from + i))) + '</span>';
       }
       return html;
     }
+    value = arDigits(value);
     if (!String(value || '').trim()) return '';
     var align = o.align || 'center';
     var size2 = fitTextSize(value, r.width, overlayFontSize(o) * L.s);
     var boxH = Math.max(r.height, size2 * 1.55), boxTop = r.top - (boxH - r.height) / 2;
-    return '<span class="pg-ov" data-max="' + size2.toFixed(2) + '" style="left:' + r.left.toFixed(2) + 'pt;top:' + boxTop.toFixed(2) + 'pt;width:' + r.width.toFixed(2) + 'pt;height:' + boxH.toFixed(2) + 'pt;font-size:' + size2.toFixed(2) + 'pt;text-align:' + align + ';justify-content:' + (align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start') + ';direction:' + (o.dir || 'rtl') + '">' + esc(value) + '</span>';
+    return '<span class="pg-ov" data-max="' + size2.toFixed(2) + '" style="left:' + r.left.toFixed(2) + 'pt;top:' + boxTop.toFixed(2) + 'pt;width:' + r.width.toFixed(2) + 'pt;height:' + boxH.toFixed(2) + 'pt;font-size:' + size2.toFixed(2) + 'pt;text-align:' + align + ';justify-content:' + (align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start') + ';direction:' + (o.dir || 'rtl') + '">' + esc(arDigits(value)) + '</span>';
   }
   F2_SHARED.forEach(function (o) { out += overlayHtml(o, vals.shared[o.key]); });
   for (var i = 0; i < records.length && i < form.rowsPerPage; i++) {
@@ -2132,11 +2137,11 @@ function renderIntro() {
 function renderSummary() {
   var form = currentForm(), list = formRecords(), ready = 0;
   list.forEach(function (r) { if (!checkRecord(form, r).length) ready++; });
-  $('sum-total').textContent = list.length;
-  $('sum-ready').textContent = ready;
-  $('sum-draft').textContent = list.length - ready;
-  $('nav-count').textContent = list.length;
-  $('records-count').textContent = list.length + ' صف';
+  $('sum-total').textContent = arDigits(list.length);
+  $('sum-ready').textContent = arDigits(ready);
+  $('sum-draft').textContent = arDigits(list.length - ready);
+  $('nav-count').textContent = arDigits(list.length);
+  $('records-count').textContent = arDigits(list.length) + ' صف';
 }
 
 /* ---------- المنشأة ---------- */
@@ -2174,7 +2179,7 @@ function renderCompany() {
     var b = document.createElement('button');
     b.type = 'button';
     b.className = 'company-chip' + (c.id === state.activeCompanyId ? ' active' : '');
-    b.textContent = c.name + ' — ' + c.number;
+    b.textContent = c.name + ' — ' + arDigits(c.number);
     b.onclick = function () {
       state.activeCompanyId = c.id;
       loadDraftFromCompany(c);
@@ -2238,10 +2243,10 @@ function renderRecords() {
     var dateVal = rec[form.dateKey] ? dateDisplay(rec[form.dateKey]) : '—';
     html += '<tr data-id="' + rec.id + '"' + (active ? ' class="record-row-active"' : '') + '>';
     html += '<td class="check-cell"><input type="checkbox" data-check="' + rec.id + '" aria-label="تحديد السجل"' + (isSelected(rec) ? ' checked' : '') + '></td>';
-    html += '<td class="mobile-person-cell"><div class="person-cell"><span class="person-avatar">' + esc(initials(rec.name)) + '</span><div><strong>' + esc(rec.name || 'سجل جديد') + '</strong><small>' + esc(rec.insuranceNo || 'لم يُدخل الرقم التأميني') + '</small><button type="button" class="record-edit-button" data-edit="' + rec.id + '">إدخال / تعديل البيانات</button></div></div></td>';
-    html += '<td class="mono-cell" data-label="الرقم القومي">' + esc(rec.nationalId || '—') + '</td>';
-    html += '<td data-label="' + esc(dateLabel) + '">' + esc(dateVal) + '</td>';
-    html += '<td data-label="اكتمال البيانات"><div class="progress-cell"><div class="progress-track"><span style="width:' + pct + '%"></span></div><small>' + st.filled + ' / ' + st.total + '</small></div></td>';
+    html += '<td class="mobile-person-cell"><div class="person-cell"><span class="person-avatar">' + esc(initials(rec.name)) + '</span><div><strong>' + esc(rec.name || 'سجل جديد') + '</strong><small>' + esc(arDigits(rec.insuranceNo || 'لم يُدخل الرقم التأميني')) + '</small><button type="button" class="record-edit-button" data-edit="' + rec.id + '">إدخال / تعديل البيانات</button></div></div></td>';
+    html += '<td class="mono-cell" data-label="الرقم القومي">' + esc(arDigits(rec.nationalId || '—')) + '</td>';
+    html += '<td data-label="' + esc(dateLabel) + '">' + esc(arDigits(dateVal)) + '</td>';
+    html += '<td data-label="اكتمال البيانات"><div class="progress-cell"><div class="progress-track"><span style="width:' + pct + '%"></span></div><small>' + arDigits(st.filled) + ' / ' + arDigits(st.total) + '</small></div></td>';
     html += '<td data-label="الحالة"><span class="status-badge ' + st.cls + '"><span></span>' + st.status + '</span></td>';
     html += '<td class="mobile-delete-cell"><button type="button" class="row-menu" data-del="' + rec.id + '" aria-label="حذف السجل">' + svgIcon('trash', 15) + '</button></td>';
     html += '</tr>';
@@ -2324,7 +2329,7 @@ function renderPreview() {
   } else {
     label = (Math.max(0, list.indexOf(rec)) + 1) + ' / ' + Math.max(1, list.length);
   }
-  $('preview-page').textContent = label;
+  $('preview-page').textContent = arDigits(label);
   paper.innerHTML = '<div class="stage"><div class="sheet">' + sheetHtmlFor(formId, comp, pageRecords) + '</div></div>';
   var width = paper.clientWidth || 320;
   var pageW = form.page.w * 4 / 3, pageH = form.page.h * 4 / 3 * formPageCount(form);
@@ -2403,10 +2408,11 @@ function drawBoxes(ctx, rect, digits, count, size, base, bold, fillLeft) {
   ctx.textBaseline = 'middle';
   ctx.direction = 'ltr';
   for (var i = 0; i < Math.min(d, count); i++) {
-    ctx.fillText(digits.charAt(from + i), rect.left + (cellFrom + i + 0.5) * cellW, rect.top + rect.height * (base || 0.5));
+    ctx.fillText(arDigits(digits.charAt(from + i)), rect.left + (cellFrom + i + 0.5) * cellW, rect.top + rect.height * (base || 0.5));
   }
 }
 function drawFitText(ctx, rect, value, size, align, dir, base) {
+  value = arDigits(value);
   if (!String(value || '').trim()) return;
   var s = size;
   ctx.textAlign = align || 'center';
@@ -2434,7 +2440,7 @@ function drawLegacyPage(ctx, formId, form, comp, emp, L) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.direction = 'ltr';
-      ctx.fillText(digits.charAt(digitFrom + i), rect.left + rect.width / 2, rect.top + rect.height / 2);
+      ctx.fillText(arDigits(digits.charAt(digitFrom + i)), rect.left + rect.width / 2, rect.top + rect.height / 2);
     }
   }
   function line(def, value) {
@@ -2783,7 +2789,7 @@ function onFilePicked(event) {
   if (!file) return;
   var formId = state.form, list = state.records[formId];
   var filled = list.filter(function (r) { return r.name || r.nationalId || r.insuranceNo; });
-  if (filled.length && !window.confirm('الشيت هيلغي السجلات الحالية (' + list.length + ' سجل) ويحط سجلات الشيت. نكمل؟')) {
+  if (filled.length && !window.confirm('الشيت هيلغي السجلات الحالية (' + arDigits(list.length) + ' سجل) ويحط سجلات الشيت. نكمل؟')) {
     input.value = '';
     return;
   }
@@ -2805,12 +2811,12 @@ function onFilePicked(event) {
     state.mode = 'bulk';
     renderAll();
     var chip = $('uploaded-file');
-    if (chip) chip.innerHTML = '<div class="uploaded-file">' + svgIcon('sheet', 16) + '<span>' + esc(file.name) + ' — ' + result.records.length + ' سجل</span>' + svgIcon('check', 15) + '</div>';
+    if (chip) chip.innerHTML = '<div class="uploaded-file">' + svgIcon('sheet', 16) + '<span>' + esc(file.name) + ' — ' + arDigits(result.records.length) + ' سجل</span>' + svgIcon('check', 15) + '</div>';
     if (result.issues.length) {
-      var first = result.issues.slice(0, 3).map(function (it) { return 'صف ' + it.row + ': ' + it.message; }).join(' | ');
-      toast('اتقرأ ' + result.records.length + ' سجل', result.issues.length + ' صف محتاج مراجعة — ' + first, 'error');
+      var first = result.issues.slice(0, 3).map(function (it) { return 'صف ' + arDigits(it.row) + ': ' + it.message; }).join(' | ');
+      toast('اتقرأ ' + arDigits(result.records.length) + ' سجل', arDigits(result.issues.length) + ' صف محتاج مراجعة — ' + first, 'error');
     } else {
-      toast('اتقرأ ' + result.records.length + ' سجل', 'كل الصفوف جاهزة للمراجعة والطباعة.', 'success');
+      toast('اتقرأ ' + arDigits(result.records.length) + ' سجل', 'كل الصفوف جاهزة للمراجعة والطباعة.', 'success');
     }
   }).catch(function (error) {
     if (target) target.innerHTML = '';
@@ -2823,13 +2829,13 @@ function guardExport(list) {
   var form = currentForm();
   var comp = companyForSheet();
   if (state.form === 'f2' && digitsOnly(comp.number).length > 8) {
-    if (!window.confirm('رقم المنشأة ' + digitsOnly(comp.number).length + ' أرقام، ونموذج ٢ فيه ٨ خانات بس لرقم المنشأة. آخر ٨ أرقام هي اللي هتتطبع. نكمل؟')) return false;
+    if (!window.confirm('رقم المنشأة ' + arDigits(digitsOnly(comp.number).length) + ' أرقام، ونموذج ٢ فيه ٨ خانات بس لرقم المنشأة. آخر ٨ أرقام هي اللي هتتطبع. نكمل؟')) return false;
   }
   var bad = list.filter(function (r) { return checkRecord(form, r).length > 0; });
   if (!bad.length) return true;
   state.showErrors = true;
   renderEditor();
-  var ok = window.confirm('في ' + bad.length + ' سجل ناقص بيانات. هيتصدروا كمسودات للمراجعة مش نماذج كاملة. نكمل؟');
+  var ok = window.confirm('في ' + arDigits(bad.length) + ' سجل ناقص بيانات. هيتصدروا كمسودات للمراجعة مش نماذج كاملة. نكمل؟');
   if (!ok) { selectRecord(bad[0].id); return false; }
   return true;
 }
@@ -2840,7 +2846,7 @@ function exportList(list, perRecord, suffix, label) {
   if (!guardExport(list)) return;
   setBusy(true);
   var pages = pagesForExport(formId, list, perRecord);
-  toast('جاري تجهيز ' + pages.length + ' صفحة…', 'بيتم تجهيز الملف على جهازك.');
+  toast('جاري تجهيز ' + arDigits(pages.length) + ' صفحة…', 'بيتم تجهيز الملف على جهازك.');
   var chain = Promise.resolve(), pdfs = [];
   pages.forEach(function (records) {
     var group = { pages: [], records: records };
@@ -2865,12 +2871,12 @@ function exportList(list, perRecord, suffix, label) {
         return { name: filePrefix() + '-' + (i + 1) + '-' + nm + '.pdf', data: buildPdf(item.pages) };
       });
       downloadBlob(buildZip(files), filePrefix() + '-' + suffix + '-' + new Date().toISOString().slice(0, 10) + '.zip', 'application/zip');
-      toast('تم تجهيز ' + files.length + ' ملف PDF', 'الملفات منفصلة داخل ملف ZIP واحد.', 'success');
+      toast('تم تجهيز ' + arDigits(files.length) + ' ملف PDF', 'الملفات منفصلة داخل ملف ZIP واحد.', 'success');
     } else {
       var allPages = [];
       pdfs.forEach(function (item) { item.pages.forEach(function (p) { allPages.push(p); }); });
       downloadBlob(buildPdf(allPages), filePrefix() + '-' + suffix + '-' + new Date().toISOString().slice(0, 10) + '.pdf', 'application/pdf');
-      toast('تم تجهيز ملف PDF', label + ' — ' + allPages.length + ' صفحة، جاهز للطباعة.', 'success');
+      toast('تم تجهيز ملف PDF', label + ' — ' + arDigits(allPages.length) + ' صفحة، جاهز للطباعة.', 'success');
     }
   }).catch(function (error) {
     toast('تعذر تجهيز الملف', (error && error.message) || 'حاولي تاني.', 'error');
