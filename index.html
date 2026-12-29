@@ -177,6 +177,13 @@ h1 em { color: #c5793b; font-style: normal; }
 .text-link:hover { color: #814a22; }
 .uploaded-file { display: flex; align-items: center; gap: 7px; color: #4f7857; background: #edf5ec; border: 1px solid #d3e5d2; border-radius: 5px; padding: 8px 10px; margin-top: 12px; font-size: 10px; }
 .uploaded-file svg:last-child { margin-right: auto; }
+.wage-warning { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 12px; padding: 12px 14px; border: 1px solid #e6c19a; border-radius: 7px; background: #fdf3e7; color: #8a4a12; font-size: 11px; line-height: 1.7; }
+.wage-warning[hidden] { display: none; }
+.wage-warning-icon { flex: 0 0 auto; width: 20px; height: 20px; border-radius: 50%; background: #c5793b; color: #fffaf4; display: grid; place-items: center; font-weight: 700; font-size: 12px; line-height: 1; }
+.wage-warning strong { display: block; color: #7a3d0b; font-size: 11.5px; font-weight: 700; }
+.wage-warning b { color: #7a3d0b; }
+.wage-warning ul { margin: 5px 0 0; padding: 0 14px 0 0; }
+.wage-warning li { margin: 2px 0; }
 .manual-callout { margin-top: 19px; display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: #f1ede6; border-right: 3px solid #c5793b; color: #69736c; }
 .manual-callout > svg { margin-right: auto; color: #b88052; }
 .manual-callout strong { display: block; font-size: 11px; color: #48564e; }
@@ -1268,6 +1275,7 @@ h1 em { font-style: normal; }
               <button class="button-outline add-button" type="button" id="btn-add"><span data-icon="plus"></span> إضافة سجل</button>
             </div>
           </div>
+          <div class="wage-warning" id="wage-warning" hidden></div>
           <div class="records-table-wrap registry-table">
             <table class="records-table" id="records-table"></table>
           </div>
@@ -1685,6 +1693,31 @@ function readEmployees(form, grid) {
 }
 
 /* ---------- التحقق ---------- */
+/* كل خانة رقمية في النموذج ليها عدد خانات ثابت. لو الرقم أطول، اللي بيتطبع آخر الخانات بس،
+   فبنحسب الفرق هنا عشان يظهر تحذير واضح بدل ما المبلغ يتغير في صمت. */
+function fieldBoxCount(form, key) {
+  var list = (form && form.overlays) || [], def = (form && form.fields) || {};
+  for (var i = 0; i < list.length; i++) if (list[i].key === key && list[i].box) return list[i].box;
+  return (def[key] && def[key].box) || 0;
+}
+function boxOverflow(form, rec, key) {
+  var boxes = fieldBoxCount(form, key);
+  if (!boxes || !rec) return null;
+  var digits = digitsOnly(rec[key]);
+  if (!digits || digits.length <= boxes) return null;
+  return { boxes: boxes, digits: digits, printed: digits.slice(digits.length - boxes) };
+}
+function wageOverflows(form, rec) {
+  var out = [];
+  ['wage', 'totalWage'].forEach(function (key) {
+    var over = boxOverflow(form, rec, key);
+    if (!over) return;
+    over.key = key;
+    over.label = key === 'wage' ? 'أجر الاشتراك' : 'الأجر الشامل';
+    out.push(over);
+  });
+  return out;
+}
 function checkRecord(form, rec) {
   var problems = [], keys = {}, optional = {};
   form.columns.forEach(function (c) { keys[c.key] = true; if (c.optional) optional[c.key] = true; });
@@ -1700,7 +1733,9 @@ function checkRecord(form, rec) {
     var raw = String(rec[key] == null ? '' : rec[key]).trim(), val = digitsOnly(raw);
     var label = key === 'wage' ? 'الأجر' : 'الأجر الشامل';
     if (!val) { if (!optional[key]) problems.push({ key: key, text: label + ' فاضي أو مش رقم' }); return; }
+    var over = boxOverflow(form, rec, key);
     if (/[.,]/.test(raw)) problems.push({ key: key, text: label + ' فيه كسر — اكتبيه بالجنيه من غير علامة عشرية' });
+    else if (over) problems.push({ key: key, overflow: true, text: (key === 'wage' ? 'أجر الاشتراك' : 'الأجر الشامل') + ' فيه ' + arDigits(over.digits.length) + ' أرقام وخانات النموذج ' + arDigits(over.boxes) + ' بس — اللي هيتطبع ' + arDigits(over.printed) + ' بدل ' + arDigits(over.digits) });
     else if (val.length > 6) problems.push({ key: key, text: label + ' أكبر من ٦ أرقام' });
   });
   if (form.dateKey === 'startDate') {
@@ -2258,6 +2293,29 @@ function renderRecords() {
   });
   html += '</tbody>';
   table.innerHTML = html;
+  renderWageWarning();
+}
+/* تحذير ظاهر لكل السجلات اللي أجرها أطول من خانات النموذج — بالإدخال اليدوي أو من شيت الإكسل */
+function renderWageWarning() {
+  var box = $('wage-warning');
+  if (!box) return;
+  var form = currentForm(), rows = [];
+  formRecords().forEach(function (rec) {
+    var overs = wageOverflows(form, rec);
+    if (overs.length) rows.push({ rec: rec, overs: overs });
+  });
+  if (!rows.length) { box.hidden = true; box.innerHTML = ''; return; }
+  var boxes = fieldBoxCount(form, 'wage');
+  var items = rows.slice(0, 6).map(function (row) {
+    var parts = row.overs.map(function (o) { return esc(o.label) + ': هيتطبع <b>' + esc(arDigits(o.printed)) + '</b> بدل <b>' + esc(arDigits(o.digits)) + '</b>'; }).join('، ');
+    return '<li><strong>' + esc(row.rec.name || 'سجل بدون اسم') + '</strong> — ' + parts + '</li>';
+  }).join('');
+  if (rows.length > 6) items += '<li>و ' + arDigits(rows.length - 6) + ' كمان</li>';
+  var who = rows.length === 1 ? 'في موظف واحد الأجر بتاعه' : 'في ' + arDigits(rows.length) + ' موظفين الأجر بتاعهم';
+  box.innerHTML = '<span class="wage-warning-icon">!</span><div><strong>الأجر أطول من خانات النموذج</strong>' +
+    who + ' أطول من ' + arDigits(boxes) + ' خانات. النموذج المطبوع بياخد آخر ' + arDigits(boxes) + ' أرقام بس، يعني المبلغ اللي هيطلع مش المبلغ اللي اتكتب. راجعي الأجر قبل الطباعة.' +
+    '<ul>' + items + '</ul></div>';
+  box.hidden = false;
 }
 
 /* ---------- المحرر ---------- */
@@ -2836,7 +2894,23 @@ function guardExport(list) {
   if (state.form === 'f2' && digitsOnly(comp.number).length > 8) {
     if (!window.confirm('رقم المنشأة ' + arDigits(digitsOnly(comp.number).length) + ' أرقام، ونموذج ٢ فيه ٨ خانات بس لرقم المنشأة. آخر ٨ أرقام هي اللي هتتطبع. نكمل؟')) return false;
   }
-  var bad = list.filter(function (r) { return checkRecord(form, r).length > 0; });
+  var wageBad = list.filter(function (r) { return wageOverflows(form, r).length > 0; });
+  var boxes = fieldBoxCount(form, 'wage');
+  if (wageBad.length) {
+    var detail = wageBad.slice(0, 5).map(function (r) {
+      var o = wageOverflows(form, r)[0];
+      return '• ' + (r.name || 'سجل بدون اسم') + ': هيتطبع ' + arDigits(o.printed) + ' بدل ' + arDigits(o.digits);
+    }).join('\n');
+    if (wageBad.length > 5) detail += '\nو ' + arDigits(wageBad.length - 5) + ' كمان.';
+    var whoBad = wageBad.length === 1 ? 'في سجل واحد الأجر بتاعه' : 'في ' + arDigits(wageBad.length) + ' سجل الأجر بتاعهم';
+    if (!window.confirm('تحذير: ' + whoBad + ' أطول من ' + arDigits(boxes) + ' خانات، واللي هيتطبع في النموذج آخر ' + arDigits(boxes) + ' أرقام بس:\n\n' + detail + '\n\nلو كمّلتي هتطلع نماذج بمبالغ ناقصة. نكمل ولا نرجع نعدّل؟')) {
+      selectRecord(wageBad[0].id);
+      return false;
+    }
+  }
+  var bad = list.filter(function (r) {
+    return checkRecord(form, r).some(function (p) { return !p.overflow; });
+  });
   if (!bad.length) return true;
   state.showErrors = true;
   renderEditor();
